@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ScamGuard Pro | Backend Ready</title>
+    <style>
+        :root { --primary: #6366f1; --danger: #f43f5e; --success: #10b981; }
+        body { margin: 0; background: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Inter', sans-serif; }
+        .phone { width: 360px; height: 720px; background: #ffffff; border-radius: 40px; border: 12px solid #1e293b; overflow: hidden; position: relative; box-shadow: 0 50px 100px rgba(0,0,0,0.5); }
+        .screen { position: absolute; inset: 0; padding: 25px; display: flex; flex-direction: column; background: #f8fafc; transition: 0.3s; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 12px; font-weight: bold; color: #64748b; margin-bottom: 5px; }
+        .input { width: 100%; padding: 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; box-sizing: border-box; font-size: 14px; transition: 0.2s; }
+        .input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1); }
+        .btn { padding: 16px; background: var(--primary); color: white; border: none; border-radius: 14px; font-weight: 700; cursor: pointer; width: 100%; transition: 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+        .welcome-card { background: linear-gradient(135deg, #6366f1, #4338ca); color: white; padding: 20px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 10px 15px -3px rgba(67, 56, 202, 0.3); }
+        .card { background: white; padding: 20px; border-radius: 20px; margin-bottom: 15px; border-left: 6px solid var(--danger); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); animation: slideUp 0.4s ease-out; }
+        .red-flag { background: #fff1f2; color: #9f1239; padding: 12px; border-radius: 12px; font-size: 11px; margin: 12px 0; font-weight: 700; border: 1px solid #ffe4e6; }
+        .verdict-tag { display: inline-block; background: #ffe4e6; color: var(--danger); font-size: 10px; font-weight: 900; padding: 4px 8px; border-radius: 6px; text-transform: uppercase; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="phone">
+    <div id="auth-screen" class="screen">
+        <h2 style="font-size: 28px; margin-bottom: 10px;">Shield Setup</h2>
+        <p style="color: #64748b; margin-bottom: 30px;">Complete your profile to enable real-time protection.</p>
+        <div class="input-group">
+            <label>FULL NAME</label>
+            <input type="text" class="input" id="userName" placeholder="e.g. Rahul Sharma">
+        </div>
+        <div class="input-group">
+            <label>MOBILE NUMBER</label>
+            <input type="tel" class="input" id="userPhone" placeholder="+91 XXXXX-XXXXX">
+        </div>
+        <button class="btn" onclick="handleAuth()">Activate Shield</button>
+    </div>
+
+    <div id="dash-screen" class="screen" style="display: none;">
+        <div class="welcome-card">
+            <small style="opacity: 0.8; text-transform: uppercase; letter-spacing: 1px;">Status: Protected</small>
+            <div id="greet" style="font-size: 20px; font-weight: 800; margin-top: 5px;"></div>
+        </div>
+        <div style="display: flex; gap: 5px; margin-bottom: 20px;">
+            <button class="btn" style="padding: 8px; font-size: 12px;" onclick="changeLang('en')">EN</button>
+            <button class="btn" style="padding: 8px; font-size: 12px;" onclick="changeLang('hi')">HI</button>
+            <button class="btn" style="padding: 8px; font-size: 12px;" onclick="changeLang('mr')">MR</button>
+        </div>
+        <div id="feed" style="flex: 1; overflow-y: auto;"></div>
+        <button class="btn" id="scanBtn" onclick="fetchThreats()">Run Deep Scan</button>
+    </div>
+</div>
+
+<script>
+    let currentLang = 'en';
+    let sessionUser = null;
+
+    // SIMULATED DATABASE (In a real backend, this would be on a server)
+    const MOCK_API = {
+        en: [
+            { id: 101, from: "FedEx-Support", msg: "Your package is held. Pay $2.99 tax.", flag: "🚩 Phishing: Payment Link required." },
+            { id: 102, from: "HR-Desk", msg: "Urgent: Interview scheduled for $1000/hr job.", flag: "🚩 Social Engineering: Unrealistic Pay." }
+        ],
+        hi: [
+            { id: 201, from: "M-Pesa", msg: "आपका इनाम 25,000/- पेंडिंग है। लिंक पर क्लिक करें।", flag: "🚩 फिशिंग: इनाम का लालच।" },
+            { id: 202, from: "कस्टमर केयर", msg: "आपका सिम ब्लॉक हो जाएगा। जल्दी कॉल करें।", flag: "🚩 भय: सिम ब्लॉकिंग का डर।" }
+        ],
+        mr: [
+            { id: 301, from: "महावितरण", msg: "वीज बिल अपडेट करा अन्यथा आज रात्री वीज खंडित होईल.", flag: "🚩 भीती: वीज पुरवठा खंडित करण्याची धमकी." },
+            { id: 302, from: "लॉटरी विभाग", msg: "अभिनंदन! तुम्ही मोफत कार जिंकली आहे. संपर्क करा.", flag: "🚩 आमिष: मोफत बक्षिसाचे खोटे आश्वासन." }
+        ]
+    };
+
+    // 1. BACKEND-READY AUTHENTICATION
+    function handleAuth() {
+        const name = document.getElementById('userName').value;
+        const phone = document.getElementById('userPhone').value;
+
+        if(name && phone) {
+            // Simulate saving to Database (LocalStorage)
+            sessionUser = { name, phone };
+            localStorage.setItem('scamguard_user', JSON.stringify(sessionUser));
+            
+            showDashboard();
+        } else {
+            alert("Please fill all fields!");
+        }
+    }
+
+    function showDashboard() {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('dash-screen').style.display = 'flex';
+        document.getElementById('greet').innerText = `Hello, ${sessionUser.name}!`;
+    }
+
+    // 2. BACKEND-READY DATA FETCHING (ASYNCHRONOUS)
+    async function fetchThreats() {
+        const scanBtn = document.getElementById('scanBtn');
+        scanBtn.disabled = true;
+        scanBtn.innerText = "Connecting to Cloud...";
+
+        // Simulate Network Latency (2 seconds)
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        const feed = document.getElementById('feed');
+        feed.innerHTML = "";
+        
+        // In a real backend, you would use: 
+        // fetch(`https://api.scamguard.com/threats?lang=${currentLang}`)
+        const responseData = MOCK_API[currentLang];
+
+        responseData.forEach(item => {
+            const card = document.createElement('div');
+            card.className = "card";
+            card.innerHTML = `
+                <div class="verdict-tag">Detected</div>
+                <div style="font-weight: 800; margin: 5px 0;">${item.from}</div>
+                <div style="font-size: 13px; color: #475569;">"${item.msg}"</div>
+                <div class="red-flag">${item.flag}</div>
+            `;
+            feed.prepend(card);
+        });
+
+        scanBtn.disabled = false;
+        scanBtn.innerText = "Scan Complete";
+    }
+
+    function changeLang(l) {
+        currentLang = l;
+        document.getElementById('feed').innerHTML = "";
+        document.getElementById('scanBtn').innerText = "Run Deep Scan";
+    }
+
+    // AUTO-LOGIN CHECK
+    window.onload = () => {
+        const saved = localStorage.getItem('scamguard_user');
+        if(saved) {
+            sessionUser = JSON.parse(saved);
+            showDashboard();
+        }
+    }
+</script>
+</body>
+</html>
